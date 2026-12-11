@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DriveEase – Car Rental</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+:root{--red:#d84e55}body{background:#f6f6f8}.brand,.text-brand{color:var(--red)!important}
+.btn-danger{background:var(--red);border-color:var(--red)}.btn-danger:hover{background:#b93b42;border-color:#b93b42}
+.hero{background:linear-gradient(135deg,#3b2a6b,#8a6fd1 60%,#a9c7ee);color:#fff;padding:80px 0 100px}
+.search-card{background:#fff;border-radius:16px;padding:18px;margin-top:-60px;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+.car-card{border:0;border-radius:14px;overflow:hidden;transition:.2s}.car-card:hover{transform:translateY(-4px);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.car-img{height:150px;display:flex;align-items:center;justify-content:center;font-size:4rem;color:#fff}
+.stat{border-radius:14px;background:#fff;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+</style></head><body>
+<nav class="navbar navbar-expand-lg bg-white shadow-sm sticky-top"><div class="container">
+<a class="navbar-brand fw-bold brand" href="#" onclick="go('home')"><i class="bi bi-car-front-fill"></i> DriveEase</a>
+<button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nv"><span class="navbar-toggler-icon"></span></button>
+<div class="collapse navbar-collapse" id="nv"><ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2" id="nav"></ul></div></div></nav>
+<div class="container mt-3" id="msg"></div>
+<div id="app"></div>
+<footer class="text-center text-muted py-4 mt-5 border-top small">© DriveEase – demo (data saved in your browser only) · <a href="#" onclick="resetAll()">Reset demo data</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const COLORS=['#6d5acd','#d84e55','#2a9d8f','#e9a23b','#3b82c4','#444'];
+const CARS=[
+{id:1,name:'Maruti Swift',model:'2023',reg:'TS09AB1001',cat:'Hatchback',price:1800,seats:5,fuel:'Petrol',trans:'Manual'},
+{id:2,name:'Hyundai Verna',model:'2022',reg:'TS09AB1002',cat:'Sedan',price:2500,seats:5,fuel:'Diesel',trans:'Automatic'},
+{id:3,name:'Toyota Innova',model:'2023',reg:'TS09AB1003',cat:'SUV',price:3800,seats:7,fuel:'Diesel',trans:'Manual'},
+{id:4,name:'Mahindra XUV700',model:'2024',reg:'TS09AB1004',cat:'SUV',price:4500,seats:7,fuel:'Diesel',trans:'Automatic'},
+{id:5,name:'Honda City',model:'2023',reg:'TS09AB1005',cat:'Sedan',price:2700,seats:5,fuel:'Petrol',trans:'Automatic'},
+{id:6,name:'BMW 3 Series',model:'2024',reg:'TS09AB1006',cat:'Luxury',price:9000,seats:5,fuel:'Petrol',trans:'Automatic'}];
+const DRIVERS=['Ravi Kumar','Suresh Reddy'];
+const ST=['Pending','Confirmed','Ongoing','Completed','Cancelled'];
+const TAX=.18;
+let S={view:'home',role:null,f:{},carId:null,bid:null};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let bookings=load('de_b',[]), avail=load('de_a',{});
+const isAvail=c=>avail[c.id]!==false;
+const fmt=d=>new Date(d).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const $=id=>document.getElementById(id);
+function flash(t,c='success'){$('msg').innerHTML=`<div class="alert alert-${c} alert-dismissible fade show">${t}<button class="btn-close" data-bs-dismiss="alert"></button></div>`;scrollTo(0,0)}
+function go(v,x={}){S={...S,view:v,...x};$('msg').innerHTML='';render()}
+function login(){const r=prompt('Log in as: passenger, driver or manager?','passenger');if(['passenger','driver','manager'].includes((r||'').toLowerCase())){S.role=r.toLowerCase();flash('Logged in as '+S.role);go('dash')}else if(r)flash('Unknown role','danger')}
+function logout(){S.role=null;go('home')}
+function resetAll(){if(confirm('Delete all demo bookings?')){bookings=[];avail={};save('de_b',[]);save('de_a',{});go('home')}}
+function nav(){const l=(v,t)=>`<li class="nav-item"><a class="nav-link" href="#" onclick="go('${v}')">${t}</a></li>`;
+$('nav').innerHTML=l('home','Home')+l('cars','Cars')+l('about','About')+l('contact','Contact')+
+(S.role?(S.role=='passenger'?l('my','My Bookings'):'')+l('dash','Dashboard')+`<li class="nav-item"><span class="badge text-bg-secondary text-capitalize">${S.role}</span></li><li class="nav-item"><button class="btn btn-sm btn-outline-danger" onclick="logout()">Logout</button></li>`
+:`<li class="nav-item"><button class="btn btn-sm btn-danger" onclick="login()">Login</button></li>`)}
+function card(c){return `<div class="col-sm-6 col-lg-4"><div class="card car-card h-100"><div class="car-img" style="background:${COLORS[c.id-1]}"><i class="bi bi-car-front"></i></div>
+<div class="card-body"><h6 class="fw-bold mb-0">${c.name}</h6><small class="text-muted">${c.model} · ${c.cat} · ${c.reg}</small>
+<div class="small mt-2"><i class="bi bi-people"></i> ${c.seats} &nbsp;<i class="bi bi-fuel-pump"></i> ${c.fuel} &nbsp;<i class="bi bi-gear"></i> ${c.trans}</div>
+<div class="d-flex justify-content-between align-items-center mt-3"><strong class="text-brand">${inr(c.price)}<small class="text-muted">/day</small></strong>
+<span class="badge text-bg-${isAvail(c)?'success':'secondary'}">${isAvail(c)?'Available':'Unavailable'}</span></div></div>
+<div class="card-footer bg-white border-0 d-flex gap-2"><button class="btn btn-outline-secondary btn-sm flex-fill" onclick="go('detail',{carId:${c.id}})">Details</button>
+${isAvail(c)?`<button class="btn btn-danger btn-sm flex-fill" onclick="startBook(${c.id})">Book now</button>`:''}</div></div></div>`}
+function startBook(id){if(S.role!='passenger'){flash('Please log in as a passenger to book a car.','warning');return login()}go('book',{carId:id})}
+function filtered(){const f=S.f;return CARS.filter(c=>(!f.q||c.name.toLowerCase().includes(f.q.toLowerCase()))&&(!f.cat||c.cat==f.cat)&&(!f.max||c.price<=+f.max)&&(!f.seats||c.seats>=+f.seats)&&(!f.av||isAvail(c)))}
+function applyF(){S.f={q:$('fq').value,cat:$('fc').value,max:$('fm').value,seats:$('fs').value,av:$('fa')?.checked};go('cars')}
+const filterBar=()=>{const f=S.f;return `<div class="row g-2 my-3"><div class="col-md-3"><input id="fq" class="form-control" placeholder="Car name" value="${f.q||''}"></div>
+<div class="col-md-2"><select id="fc" class="form-select"><option value="">All categories</option>${['Hatchback','Sedan','SUV','Luxury'].map(x=>`<option ${f.cat==x?'selected':''}>${x}</option>`).join('')}</select></div>
+<div class="col-md-2"><input id="fm" type="number" class="form-control" placeholder="Max ₹/day" value="${f.max||''}"></div>
+<div class="col-md-2"><input id="fs" type="number" class="form-control" placeholder="Min seats" value="${f.seats||''}"></div>
+<div class="col-md-1 pt-2"><input id="fa" type="checkbox" class="form-check-input" ${f.av?'checked':''}> <small>Free</small></div>
+<div class="col-md-2 d-grid"><button class="btn btn-danger" onclick="applyF()">Filter</button></div></div>`};
+function overlap(carId,s,e,ex){return bookings.some(b=>b.carId==carId&&b.id!=ex&&['Pending','Confirmed','Ongoing'].includes(b.status)&&new Date(b.start)<e&&new Date(b.end)>s)}
+function price(c,s,e){const d=Math.max(1,Math.ceil((e-s)/864e5)),sub=c.price*d;return{days:d,sub,tax:sub*TAX,total:sub*(1+TAX)}}
+function submitBook(){const c=CARS.find(x=>x.id==S.carId),p=$('bp').value.trim(),d=$('bd').value.trim(),s=new Date($('bs').value),e=new Date($('be').value);let err='';
+if(!p||!d)err='Pickup and destination are required.';else if(p.toLowerCase()==d.toLowerCase())err='Pickup and destination must differ.';
+else if(isNaN(s)||isNaN(e))err='Choose pickup and return date/time.';else if(s<new Date())err='Pickup cannot be in the past.';else if(e<=s)err='Return must be after pickup.';
+else if(!isAvail(c))err='This car is unavailable.';else if(overlap(c.id,s,e))err='This car is already booked for those dates.';
+if(err){$('berr').innerHTML=`<div class="alert alert-danger">${err}</div>`;return}
+const t=price(c,s,e),b={id:'DE'+Math.random().toString(36).slice(2,10).toUpperCase(),carId:c.id,pickup:p,dest:d,start:s.toISOString(),end:e.toISOString(),...t,status:'Pending',driver:null,pay:null};
+bookings.unshift(b);save('de_b',bookings);go('pay',{bid:b.id})}
+function pay(){const b=bookings.find(x=>x.id==S.bid);b.pay={method:$('pm').value,txn:'TXN'+Math.random().toString(36).slice(2,12).toUpperCase(),amount:b.total,status:'Paid'};b.status='Confirmed';save('de_b',bookings);flash('Payment successful (simulated). Booking confirmed!');render()}
+function cancelB(id){const b=bookings.find(x=>x.id==id);if(['Pending','Confirmed'].includes(b.status)&&new Date(b.start)-new Date()>864e5){b.status='Cancelled';if(b.pay)b.pay.status='Refunded';save('de_b',bookings);flash('Booking cancelled.');render()}else flash('Cancellation allowed only up to 24 hours before pickup.','danger')}
+function mgrUpdate(id){const b=bookings.find(x=>x.id==id);b.driver=$('d'+id).value||null;b.status=$('s'+id).value;save('de_b',bookings);flash('Booking updated.');render()}
+function drvUpdate(id){const b=bookings.find(x=>x.id==id),v=$('s'+id).value;if(v=='reject')b.driver=null;else b.status=v;save('de_b',bookings);flash('Trip updated.');render()}
+function toggleAv(id){avail[id]=!isAvail(CARS.find(c=>c.id==id));save('de_a',avail);render()}
+const car=id=>CARS.find(c=>c.id==id);
+const stBadge=s=>`<span class="badge text-bg-${s=='Cancelled'?'danger':s=='Pending'?'warning':s=='Completed'?'secondary':'success'}">${s}</span>`;
+function bookingsTable(list){return `<div class="table-responsive"><table class="table bg-white align-middle"><tr><th>ID</th><th>Car</th><th>Route</th><th>When</th><th>Total</th><th>Status</th><th>Driver</th><th></th></tr>`+
+(list.map(b=>`<tr><td>${b.id}</td><td>${car(b.carId).name}</td><td>${b.pickup} → ${b.dest}</td><td>${fmt(b.start)}</td><td>${inr(b.total)}</td><td>${stBadge(b.status)}</td><td>${b.driver||'–'}</td>
+<td>${b.status=='Pending'?`<button class="btn btn-sm btn-danger" onclick="go('pay',{bid:'${b.id}'})">Pay</button> `:b.pay?`<button class="btn btn-sm btn-outline-secondary" onclick="go('pay',{bid:'${b.id}'})">Receipt</button> `:''}${['Pending','Confirmed'].includes(b.status)?`<button class="btn btn-sm btn-outline-danger" onclick="cancelB('${b.id}')">Cancel</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="text-muted">No bookings yet.</td></tr>')+`</table></div>`}
+const V={
+home:()=>`<section class="hero"><div class="container"><h1 class="display-5 fw-bold">India's easiest<br>car rental site</h1><p class="lead">Pick a car, set your route and dates, and go.</p></div></section>
+<div class="container"><div class="search-card">${filterBar().replace('my-3','my-0')}</div><h4 class="mt-5 mb-3 fw-bold">Popular cars</h4><div class="row g-3">${CARS.slice(0,3).map(card).join('')}</div></div>`,
+cars:()=>`<div class="container mt-4"><h3 class="fw-bold">Available cars</h3>${filterBar()}<div class="row g-3">${filtered().map(card).join('')||'<p class="text-muted">No cars match.</p>'}</div></div>`,
+detail:()=>{const c=car(S.carId);return `<div class="container mt-4"><div class="row g-4"><div class="col-md-6"><div class="car-img rounded" style="height:300px;font-size:8rem;background:${COLORS[c.id-1]}"><i class="bi bi-car-front"></i></div></div>
+<div class="col-md-6"><h2 class="fw-bold">${c.name}</h2><table class="table table-sm"><tr><th>Model</th><td>${c.model}</td></tr><tr><th>Category</th><td>${c.cat}</td></tr><tr><th>Registration</th><td>${c.reg}</td></tr><tr><th>Seats</th><td>${c.seats}</td></tr><tr><th>Fuel</th><td>${c.fuel}</td></tr><tr><th>Transmission</th><td>${c.trans}</td></tr><tr><th>Price</th><td class="text-brand fw-bold">${inr(c.price)}/day</td></tr></table>
+${isAvail(c)?`<button class="btn btn-danger btn-lg" onclick="startBook(${c.id})">Book this car</button>`:'<span class="badge text-bg-secondary">Unavailable</span>'}</div></div></div>`},
+book:()=>{const c=car(S.carId);return `<div class="container mt-4" style="max-width:700px"><h3 class="fw-bold">Book ${c.name}</h3><p class="text-muted">${inr(c.price)}/day + 18% GST</p><div id="berr"></div>
+<div class="card card-body border-0 shadow-sm"><div class="mb-3"><label class="form-label">Pickup location</label><input id="bp" class="form-control"></div><div class="mb-3"><label class="form-label">Destination</label><input id="bd" class="form-control"></div>
+<div class="row"><div class="col-md-6 mb-3"><label class="form-label">Pickup date & time</label><input id="bs" type="datetime-local" class="form-control"></div><div class="col-md-6 mb-3"><label class="form-label">Return date & time</label><input id="be" type="datetime-local" class="form-control"></div></div>
+<button class="btn btn-danger btn-lg" onclick="submitBook()">Review & pay</button></div></div>`},
+pay:()=>{const b=bookings.find(x=>x.id==S.bid);return `<div class="container mt-4" style="max-width:640px"><h3 class="fw-bold">${b.pay?'Receipt':'Payment'} – ${b.id}</h3><div class="card card-body border-0 shadow-sm"><p class="mb-1"><b>${car(b.carId).name}</b> (${b.days} day${b.days>1?'s':''})</p><p class="text-muted">${b.pickup} → ${b.dest}<br>${fmt(b.start)} – ${fmt(b.end)}</p>
+<table class="table"><tr><td>Rental</td><td class="text-end">${inr(b.sub)}</td></tr><tr><td>GST (18%)</td><td class="text-end">${inr(b.tax)}</td></tr><tr class="fw-bold"><td>Total</td><td class="text-end">${inr(b.total)}</td></tr></table>
+${b.pay?`<div class="alert alert-success mb-0">Paid via ${b.pay.method} · ${b.pay.txn} · ${b.pay.status} · Booking ${b.status}</div><button class="btn btn-outline-secondary mt-3" onclick="go('my')">My bookings</button>`
+:`<select id="pm" class="form-select mb-3"><option>Card</option><option>UPI</option><option>Net Banking</option></select><button class="btn btn-danger btn-lg w-100" onclick="pay()">Pay ${inr(b.total)} (simulated)</button>`}</div></div>`},
+my:()=>`<div class="container mt-4"><h3 class="fw-bold">My bookings</h3>${bookingsTable(bookings)}</div>`,
+dash:()=>{if(!S.role)return `<div class="container mt-5 text-center"><p>Please log in to see your dashboard.</p><button class="btn btn-danger" onclick="login()">Login</button></div>`;
+if(S.role=='passenger')return `<div class="container mt-4"><h3 class="fw-bold">Passenger dashboard</h3><button class="btn btn-danger my-2" onclick="go('cars')">Browse cars</button><h5 class="mt-3">Recent bookings</h5>${bookingsTable(bookings.slice(0,5))}</div>`;
+if(S.role=='driver'){const me=DRIVERS[0],t=bookings.filter(b=>b.driver==me&&b.status!='Cancelled');return `<div class="container mt-4"><h3 class="fw-bold">Driver dashboard <small class="text-muted fs-6">(${me})</small></h3>`+(t.map(b=>`<div class="stat mb-3"><div class="d-flex justify-content-between"><b>${b.id} · ${car(b.carId).name}</b>${stBadge(b.status)}</div><div>${b.pickup} → ${b.dest} · ${fmt(b.start)}</div>
+<div class="mt-2 d-flex gap-2"><select id="s${b.id}" class="form-select form-select-sm w-auto"><option value="Ongoing">Start trip</option><option value="Completed">Complete</option><option value="reject">Reject</option></select><button class="btn btn-sm btn-danger" onclick="drvUpdate('${b.id}')">Update</button></div></div>`).join('')||'<p class="text-muted">No trips assigned. Log in as manager and assign a booking to Ravi Kumar.</p>')+`</div>`}
+const rev=bookings.filter(b=>b.pay&&b.pay.status=='Paid').reduce((a,b)=>a+b.total,0);
+return `<div class="container mt-4"><h3 class="fw-bold">Manager dashboard</h3><div class="row g-3 my-2"><div class="col-6 col-md-3"><div class="stat">Cars<h3>${CARS.length}</h3></div></div><div class="col-6 col-md-3"><div class="stat">Bookings<h3>${bookings.length}</h3></div></div><div class="col-6 col-md-3"><div class="stat">Drivers<h3>${DRIVERS.length}</h3></div></div><div class="col-6 col-md-3"><div class="stat">Revenue<h3>${inr(rev)}</h3></div></div></div>
+<h5 class="mt-3">Fleet availability</h5><div class="d-flex flex-wrap gap-2">${CARS.map(c=>`<button class="btn btn-sm btn-outline-${isAvail(c)?'success':'secondary'}" onclick="toggleAv(${c.id})">${c.name}: ${isAvail(c)?'Available':'Off'}</button>`).join('')}</div>
+<h5 class="mt-4">All bookings</h5><div class="table-responsive"><table class="table bg-white align-middle"><tr><th>ID</th><th>Car</th><th>Route</th><th>Total</th><th>Driver / Status</th></tr>`+
+(bookings.map(b=>`<tr><td>${b.id}</td><td>${car(b.carId).name}</td><td>${b.pickup} → ${b.dest}</td><td>${inr(b.total)}</td><td><div class="d-flex gap-1"><select id="d${b.id}" class="form-select form-select-sm"><option value="">No driver</option>${DRIVERS.map(d=>`<option ${b.driver==d?'selected':''}>${d}</option>`).join('')}</select><select id="s${b.id}" class="form-select form-select-sm">${ST.map(s=>`<option ${b.status==s?'selected':''}>${s}</option>`).join('')}</select><button class="btn btn-sm btn-danger" onclick="mgrUpdate('${b.id}')">Save</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="text-muted">No bookings yet.</td></tr>')+`</table></div></div>`},
+about:()=>`<div class="container mt-4"><h3 class="fw-bold">About DriveEase</h3><p>DriveEase connects passengers, drivers and fleet managers on one simple platform for reliable car rentals.</p></div>`,
+contact:()=>`<div class="container mt-4"><h3 class="fw-bold">Contact us</h3><p><i class="bi bi-envelope"></i> support@driveease.example<br><i class="bi bi-telephone"></i> +91 00000 00000</p></div>`};
+function render(){nav();$('app').innerHTML=V[S.view]();}
+render();
+</script></body></html>
